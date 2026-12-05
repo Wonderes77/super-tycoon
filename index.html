@@ -1636,6 +1636,13 @@ function tintWalls(){
   [['w'],['tr'],['sd'],['sdt'],['bk']].forEach(([k])=>{M(B[k]).color.set(PAL[k])});
 }
 const SHELF_ST=[{t:'#ffffff'},{t:'#fff1dc'},{t:'#f3e0ff',b:'#c24fb5'},{t:'#ffe9a8',b:'#d6a21e'},{t:'#d6ecff',b:'#e8c25a'}];
+const CNT_ST=[{b:'#a8683a',t:'#e6b27a',r:'#ffffff'},{b:'#c9843f',t:'#f4d9a8',r:'#fff1dc'},{b:'#8a4fa8',t:'#e9cdf2',r:'#f3e0ff',x:'#c24fb5'},{b:'#7a2a3a',t:'#f1d78f',r:'#ffe9a8',x:'#d6a21e'},{b:'#2f4f86',t:'#dbeaf7',r:'#d6ecff',x:'#e8c25a'}];
+function applyCounterStyle(c){
+  const st=CNT_ST[decTier];
+  c.cBody.material=M(st.b);c.cTop.material=M(st.t);
+  c.cReg.forEach(o=>o.material.color.set(st.r));
+  c.cTrim.forEach(o=>{o.visible=!!st.x;if(st.x)o.material=M(st.x)});
+}
 function applyShelfStyle(s){
   const st=SHELF_ST[decTier];
   if(s.frames)s.frames.forEach(o=>o.material.color.set(st.t));
@@ -1644,6 +1651,7 @@ function applyShelfStyle(s){
 function applyTier(){
   decTier=tierOf(S.step);PAL=TIERS[decTier];tintWalls();repaintGround();
   if(typeof shelves!=='undefined')shelves.forEach(applyShelfStyle);
+  if(typeof ctr3d!=='undefined')ctr3d.forEach(applyCounterStyle);
 }
 /* ---------- personas 3D ---------- */
 const faceTex={};
@@ -2075,12 +2083,14 @@ function buildCounters3D(){
   COUNTER_X.forEach((cx,i)=>{
     const g=new THREE.Group();g.position.set(cx,0,CNT_Y+13);gF1.add(g);
     const own=new THREE.Group();g.add(own);
-    rbm(own,'#a8683a',64,22,26,0,11,0,4);rbm(own,'#e6b27a',67,3.4,29,0,23.4,0,1.6);
+    const cBody=rbm(own,'#a8683a',64,22,26,0,11,0,4),cTop=rbm(own,'#e6b27a',67,3.4,29,0,23.4,0,1.6);
+    const cTrim=[bxm(own,'#d6a21e',66,1.8,1.4,0,19,13.5,false),bxm(own,'#d6a21e',66,1.8,1.4,0,3.5,13.5,false)];cTrim.forEach(o=>o.visible=false);
+    let cReg=[];
     bxm(own,'#2b2f37',38,1.8,14,-9,25.6,-3,false);
     const st=cvTex(64,32,()=>{ctx.fillStyle='#2b2f37';ctx.fillRect(0,0,64,32);ctx.fillStyle='#454c59';for(let k=0;k<8;k++)ctx.fillRect(k*8,0,4,32)},true);st.repeat.set(4,1);
     const belt=new THREE.Mesh(new THREE.PlaneGeometry(36,12),new THREE.MeshBasicMaterial({map:st}));belt.rotation.x=-Math.PI/2;belt.position.set(-9,26.6,-3);own.add(belt);
     bxm(own,'#ff3b3b',2,12,2,10.5,29,-3,false);
-    if(K['cash-register']){const cr=kclone('cash-register');cr.scale.setScalar(34);cr.position.set(20,25,-2);own.add(cr)}
+    if(K['cash-register']){const cr=kclone('cash-register');cr.scale.setScalar(34);cr.position.set(20,25,-2);own.add(cr);cr.traverse(o=>{if(o.isMesh){o.material=o.material.clone();cReg.push(o)}})}
     else{bxm(own,'#4d586b',18,9,12,22,28.5,-3);const scr=bxm(own,'#8fe3ff',14,6,1.2,22,36.5,-3.5,false);scr.rotation.x=-.5}
     const lamp=new THREE.Mesh(gSph,new THREE.MeshBasicMaterial({color:0x52ef8e}));lamp.scale.setScalar(2.6);lamp.position.set(29,40,-3);own.add(lamp);
     bxm(own,'#ffe27a',16,6,.8,0,7,13.2,false);
@@ -2094,7 +2104,7 @@ function buildCounters3D(){
       label('COBRAR',36,41,15,'#fff','#00000099');
     }),48-18,SPOT_Y-(CNT_Y+13)-18,36,36,.9);
     const pile=makePile();pile.position.set(-50,0,1);g.add(pile);
-    ctr3d.push({g,own,lk,spot,pile,belt,st,lamp,rig:null});
+    const cc={g,own,lk,spot,pile,belt,st,lamp,rig:null,cBody,cTop,cTrim,cReg};ctr3d.push(cc);applyCounterStyle(cc);
   });
 }
 function makePile(){
