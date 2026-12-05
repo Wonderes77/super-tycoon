@@ -1125,7 +1125,9 @@ function updatePad(dt){
       if(lab==='Planta 3')banner.sub='Sube por el ascensor de la Planta 2';
       else if(lab==='Gimnasio')banner.sub='Mira a la derecha de la zona de cajas';
       else if(st0.gm!=null)banner.sub='Vendrán más atletas a entrenar';
-      else if(st0.dept!=null&&!isRev(st0.dept)&&floorOf(ROOMS[st0.dept].y)!==1)banner.sub='Míralo en la Planta '+floorOf(ROOMS[st0.dept].y);burst(PAD.x,PAD.y,'star',14,30);sfx(lab==='Planta 2'?'open':'buy');save();
+      else if(st0.dept!=null&&!isRev(st0.dept)&&floorOf(ROOMS[st0.dept].y)!==1)banner.sub='Míralo en la Planta '+floorOf(ROOMS[st0.dept].y);burst(PAD.x,PAD.y,'star',14,30);sfx(lab==='Planta 2'?'open':'buy');
+      if(tierOf(S.step)!==decTier){applyTier();banner={t:3.6,text:'¡Tienda '+PAL.n+'!',sub:'Tu súper estrena piso y paredes'};for(let i=0;i<5;i++)burst(P.x+(Math.random()-.5)*160,P.y+(Math.random()-.5)*160,'star',10,40);sfx('open')}
+      save();
     }
   }else padT=Math.max(0,padT-dt*2);
 }
@@ -1512,21 +1514,31 @@ function hexTile(x0,y0,w,h,line){
   }
   ctx.restore();
 }
+const TIERS=[
+ {n:'Básico',  z:['#cfe0e8','#bdd2dd'],f:['#f3eee1','#e8e1cf'],pq:['#dcbf90','#d2b482','#d8ba8a','#cfae7e'],f3:['#f4edf6','#e8e0ef'],car:['#8e97b3','#a6afc8'],st:'#b02fa8',w:'#f3f6fa',tr:'#2f8cf0',sd:'#34546b',sdt:'#4a6d86',bk:'#4a3380'},
+ {n:'Moderno', z:['#d8e6ec','#c4d8e2'],f:['#e9f2f6','#d3e3ec'],pq:['#c9a273','#bf9868','#c59d6d','#b78f60'],f3:['#eaf3f2','#d5e6e4'],car:['#7f8fbf','#98a8d6'],st:'#2f8cf0',w:'#fff3dc',tr:'#e8a33a',sd:'#3e4e72',sdt:'#5a6b95',bk:'#5a3a8a'},
+ {n:'Elegante',z:['#e8e0ee','#d6cce2'],f:['#f6f3f0','#e0dbd6'],pq:['#a8794a','#9c6d40','#a27345','#94673b'],f3:['#f6eef2','#e6d8e2'],car:['#8a6ab0','#a283cc'],st:'#e0b04a',w:'#f7e6f1',tr:'#c24fb5',sd:'#4a3a6e',sdt:'#6a5a90',bk:'#6b2f93'},
+ {n:'Lujo',    z:['#efe3c4','#d9c590'],f:['#f1e8d2','#cdbb8c'],pq:['#8a6240','#7f5836','#855d3b','#765130'],f3:['#f2e9d4','#d6c596'],car:['#a02a3a','#c0414f'],st:'#e8c25a',w:'#fff6d6',tr:'#d6a21e',sd:'#2e2a44',sdt:'#d6a21e',bk:'#8a1f4e'},
+ {n:'Platino', z:['#dcebf7','#a9c8e0'],f:['#f2f6fa','#b9d4e8'],pq:['#6e5a52','#64514a','#6a5750','#5c4a43'],f3:['#eef6fb','#c4dcec'],car:['#2a4f8a','#3d6cb0'],st:'#f0d77a',w:'#e6f3ff',tr:'#e8c25a',sd:'#1f2f4a',sdt:'#e8c25a',bk:'#1e4fa0'}
+];
+const TIER_AT=[0,12,30,50,70];
+function tierOf(st){let t=0;TIER_AT.forEach((a,i)=>{if(st>=a)t=i});return t}
+let decTier=tierOf(S.step),PAL=TIERS[decTier];
 function floorPaint3D(){
   // Planta 1: baldosas
   for(let y=FLOOR2_Y,r=0;y<WH;y+=32,r++)for(let x=0,c=0;x<WW;x+=32,c++){
-    ctx.fillStyle=(r+c)%2?'#f3eee1':'#e8e1cf';ctx.fillRect(x,y,32,32);
+    ctx.fillStyle=(r+c)%2?PAL.f[0]:PAL.f[1];ctx.fillRect(x,y,32,32);
     ctx.fillStyle='#ffffff40';ctx.fillRect(x,y,32,1.5);ctx.fillRect(x,y,1.5,32);
   }
   // Planta 2: parquet
-  const tones=['#dcbf90','#d2b482','#d8ba8a','#cfae7e'];
+  const tones=PAL.pq;
   for(let y=0,r=0;y<FLOOR2_Y;y+=24,r++){
     const hh=Math.min(23,FLOOR2_Y-y),off=(r%2)*32;
     for(let x=-off,c=0;x<WW;x+=64,c++){ctx.fillStyle=tones[(r*5+c*3)%4];ctx.fillRect(x,y,63,hh);ctx.fillStyle='#ffffff26';ctx.fillRect(x,y,63,2)}
   }
   // pasillo central con alfombra
-  ctx.fillStyle=grad(CORR_L,0,CORR_R,0,'#8e97b3','#a6afc8');ctx.fillRect(CORR_L,100,CORR_R-CORR_L,HALL_Y-100);
-  ctx.fillStyle='#b02fa8';ctx.fillRect(CORR_L,100,10,HALL_Y-100);ctx.fillRect(CORR_R-10,100,10,HALL_Y-100);
+  ctx.fillStyle=grad(CORR_L,0,CORR_R,0,PAL.car[0],PAL.car[1]);ctx.fillRect(CORR_L,100,CORR_R-CORR_L,HALL_Y-100);
+  ctx.fillStyle=PAL.st;ctx.fillRect(CORR_L,100,10,HALL_Y-100);ctx.fillRect(CORR_R-10,100,10,HALL_Y-100);
   ctx.fillStyle='#e07ad8';ctx.fillRect(CORR_L+10,100,2,HALL_Y-100);ctx.fillRect(CORR_R-12,100,2,HALL_Y-100);
   for(let yy=108;yy<HALL_Y-12;yy+=30){
     ctx.fillStyle='#ffffff38';ctx.beginPath();ctx.moveTo(CORR_C,yy);ctx.lineTo(CORR_C+12,yy+12);ctx.lineTo(CORR_C,yy+24);ctx.lineTo(CORR_C-12,yy+12);ctx.closePath();ctx.fill();
@@ -1545,8 +1557,8 @@ function floorPaint3D(){
   });
   // zona de cajas
   const by=HALL_Y;
-  ctx.fillStyle='#cfe0e8';ctx.fillRect(16,by,WW-32,WH-by);
-  for(let y=by,r=0;y<WH;y+=32,r++)for(let x=16,c=0;x<WW-16;x+=32,c++){if((r+c)%2){ctx.fillStyle='#bdd2dd';ctx.fillRect(x,y,32,32)}}
+  ctx.fillStyle=PAL.z[0];ctx.fillRect(16,by,WW-32,WH-by);
+  for(let y=by,r=0;y<WH;y+=32,r++)for(let x=16,c=0;x<WW-16;x+=32,c++){if((r+c)%2){ctx.fillStyle=PAL.z[1];ctx.fillRect(x,y,32,32)}}
   ctx.fillStyle='#00000012';ctx.fillRect(16,by,WW-32,6);
   ctx.fillStyle='#ffcf33';for(let x=20;x<WW-20;x+=26)ctx.fillRect(x,by+4,15,3);
   // entrada
@@ -1568,7 +1580,7 @@ function floorPaint3D(){
 function paintF3(){
   ctx.save();ctx.translate(0,-O3);
   for(let y=O3,r=0;y<WT;y+=32,r++)for(let x=0,c=0;x<WW;x+=32,c++){
-    ctx.fillStyle=(r+c)%2?'#f4edf6':'#e8e0ef';ctx.fillRect(x,y,32,32);
+    ctx.fillStyle=(r+c)%2?PAL.f3[0]:PAL.f3[1];ctx.fillRect(x,y,32,32);
     ctx.fillStyle='#ffffff55';ctx.fillRect(x,y,32,1.5);ctx.fillRect(x,y,1.5,32);
   }
   const hy=O3+100,hh=WT-hy;
@@ -1588,17 +1600,17 @@ function buildGround3(){
   const c=document.createElement('canvas');c.width=Math.round(WW*FS);c.height=Math.round((WT-O3)*FS);
   const prev=ctx;ctx=c.getContext('2d');ctx.setTransform(FS,0,0,FS,0,0);
   try{paintF3()}finally{ctx=prev}
-  const t=new THREE.CanvasTexture(c);t.anisotropy=8;
+  const t=new THREE.CanvasTexture(c);t.anisotropy=8;gnd3={c,t};
   const g=new THREE.PlaneGeometry(WW,WT-O3);g.rotateX(-Math.PI/2);
   const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:t}));
   m.position.set(WW/2,0,(O3+WT)/2);m.receiveShadow=true;gF3.add(m);
 }
-let floorTexMain=null;
+let floorTexMain=null,gnd1=null,gnd3=null;
 function buildGround(){
   const c=document.createElement('canvas');c.width=Math.round(WW*FS);c.height=Math.round(WH*FS);
   const prev=ctx;ctx=c.getContext('2d');ctx.setTransform(FS,0,0,FS,0,0);
   try{floorPaint3D()}finally{ctx=prev}
-  const t=new THREE.CanvasTexture(c);t.anisotropy=8;
+  const t=new THREE.CanvasTexture(c);t.anisotropy=8;gnd1={c,t};
   const mat=new THREE.MeshLambertMaterial({map:t});
   const mk=(y0,y1,grp)=>{
     const g=new THREE.PlaneGeometry(WW,y1-y0);
@@ -1611,6 +1623,21 @@ function buildGround(){
   mk(0,FLOOR2_Y,gF2);mk(FLOOR2_Y,WH,gF1);
 }
 
+/* ---------- decoración por nivel (el súper se ve mejor al avanzar) ---------- */
+function repaintGround(){
+  const prev=ctx;
+  try{
+    if(gnd1){ctx=gnd1.c.getContext('2d');ctx.setTransform(FS,0,0,FS,0,0);ctx.clearRect(0,0,WW,WH);floorPaint3D();gnd1.t.needsUpdate=true}
+    if(gnd3){ctx=gnd3.c.getContext('2d');ctx.setTransform(FS,0,0,FS,0,0);ctx.clearRect(0,0,WW,WT-O3);paintF3();gnd3.t.needsUpdate=true}
+  }finally{ctx=prev}
+}
+function tintWalls(){
+  const B=TIERS[0];
+  [['w'],['tr'],['sd'],['sdt'],['bk']].forEach(([k])=>{M(B[k]).color.set(PAL[k])});
+}
+function applyTier(){
+  decTier=tierOf(S.step);PAL=TIERS[decTier];tintWalls();repaintGround();
+}
 /* ---------- personas 3D ---------- */
 const faceTex={};
 function faceTexture(eye,expr,gl){
@@ -2467,7 +2494,7 @@ function syncWC3D(dt){
   wc3.rolls.forEach((list,k)=>{const n=Math.min(4,Math.ceil(WCS.p[k]/2-1e-6));list.forEach(([a,b],i)=>{a.visible=b.visible=i<n})});
 }
 function buildWorld3D(){
-  buildGround();buildGround3();buildShell3D();buildRooms3D();buildCounters3D();buildWarehouse3D();buildBins3D();buildRecycling3D();buildElevators3D();buildPad3D();buildBrick3D();buildWC3D();buildGym3D();buildTruck3D();buildHallDeco3D();
+  buildGround();buildGround3();buildShell3D();buildRooms3D();buildCounters3D();buildWarehouse3D();buildBins3D();buildRecycling3D();buildElevators3D();buildPad3D();buildBrick3D();buildWC3D();buildGym3D();buildTruck3D();buildHallDeco3D();tintWalls();
 }
 
 /* ---------- proyección 3D -> pantalla ---------- */
