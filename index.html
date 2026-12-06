@@ -353,10 +353,10 @@ const ALLSTEPS=STEPS.slice(),UPCOST={ad:[],cap:[],speed:[],cash:[],price:[]};
 ALLSTEPS.forEach(s=>{const k=s.dept==null&&UPK[s.n];if(k){s.up=k;UPCOST[k].push(s.c)}});
 STEPS.splice(0,STEPS.length,...ALLSTEPS.filter(s=>!s.up));
 const UPS=[
-  {k:'cap',n:'Mochila +2',at:2,max:5,x:150,y:2530,a:u=>u.cap+=2},
-  {k:'ad',n:'Marketing',at:3,max:10,x:390,y:2590,a:u=>u.ad++},
-  {k:'speed',n:'Zapatillas',at:4,max:3,x:270,y:2590,a:u=>u.speed++},
-  {k:'cash',n:'Cajas rápidas',at:7,max:4,x:620,y:2590,a:u=>u.cash++},
+  {k:'cap',n:'Mochila +2',at:2,max:5,x:190,y:2540,a:u=>u.cap+=2},
+  {k:'ad',n:'Marketing',at:3,max:10,x:410,y:2540,a:u=>u.ad++},
+  {k:'speed',n:'Zapatillas',at:4,max:3,x:300,y:2540,a:u=>u.speed++},
+  {k:'cash',n:'Cajas rápidas',at:7,max:4,x:620,y:2540,a:u=>u.cash++},
   {k:'price',n:'Precios +10%',at:9,max:10,x:730,y:2540,a:u=>u.price++}];
 const upLv=u=>(S.up&&S.up[u.k])||0;
 const upCost=(u,lv)=>{const L=UPCOST[u.k];return lv<L.length?L[lv]:Math.round(Math.max(L[L.length-1]*Math.pow(2,lv-L.length+1),stepAt(S.step).c*.04))};
@@ -397,7 +397,7 @@ let shelves=[],counters=COUNTER_X.map(x=>({x,queue:[],timer:0,npc:false,cash:0})
 const camT={x:CORR_C,z:2530};
 const keys={};
 
-const BUILD='2026-12-06 d';
+const BUILD='2026-12-06 f';
 var gridReady=false,lastF2='';
 function solidSig(){return U.f2+'|'+U.f3+'|'+U.wc+'|'+U.gym+'|'+U.gymM+'|'+U.depts.join(',')+'|'+U.counters}
 function syncStructures(){
@@ -2351,8 +2351,14 @@ function padTarget(){
   const st=stepAt(S.step),n=st.n;
   if(st.dept!=null&&n==='Estante'&&U.depts[st.dept]>0&&U.depts[st.dept]<4&&isRev(st.dept)){const sl=SLOTS[st.dept*4+U.depts[st.dept]];if(sl)return{x:sl.x+sl.w/2,y:sl.y+sl.h/2}}
   if((n==='Segunda caja'||n==='Tercera caja'||n==='Cuarta caja')&&COUNTER_X[U.counters]!=null)return{x:COUNTER_X[U.counters],y:CNT_Y+13};
-  if(n==='Contratar cajero'&&U.cashiers<U.counters)return{x:COUNTER_X[U.cashiers]+48,y:SPOT_Y+55};
-  if(n==='Contratar repositor')return{x:50,y:2552};
+  if(n==='Contratar cajero'&&U.cashiers<U.counters)return{x:COUNTER_X[U.cashiers]-14,y:2458};
+  if(st.dept!=null&&n==='Sala'){   // sala nueva: al final del pasillo, donde se va a abrir
+    const b=BANDS.find(b=>b.rooms&&b.rooms.includes(st.dept)),rm=ROOMS[st.dept];
+    if(b){if(bandUnlocked(b))return{x:CORR_C,y:rm.y+230};return b.f===1?{x:CORR_C,y:b.y1+40}:{x:CORR_C,y:b.y0-40}}
+  }
+  if(n==='Planta 2')return{x:CORR_C,y:1310};   // junto al ascensor de la planta 1
+  if(n==='Planta 3')return{x:250,y:230};        // junto al ascensor de la planta 2
+  if(n==='Contratar repositor')return{x:82,y:2548};
   if(n==='Baños')return{x:50,y:2340};
   if(n==='Gimnasio')return{x:950,y:2322};
   if(st.gm!=null&&U.gym){const m=GMACH[U.gymM];if(m)return{x:m.x+m.w/2,y:m.y+m.h/2}}
