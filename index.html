@@ -374,7 +374,7 @@ const camT={x:CORR_C,z:2530};
 const keys={};
 
 var gridReady=false,lastF2='';
-function solidSig(){return U.f2+'|'+U.f3+'|'+U.wc+'|'+U.gym+'|'+U.gymM+'|'+U.depts.map(x=>x>0?1:0).join('')}
+function solidSig(){return U.f2+'|'+U.f3+'|'+U.wc+'|'+U.gym+'|'+U.gymM+'|'+U.depts.join(',')+'|'+U.counters}
 function syncStructures(){
   U.depts.forEach((lv,d)=>{for(let j=0;j<lv;j++){
     const slot=SLOTS[d*4+j];
@@ -480,7 +480,7 @@ document.addEventListener('visibilitychange',musicSync);
 let SOLIDS=[];
 function makeSolids(){
   SOLIDS=[];
-  SLOTS.forEach(s=>SOLIDS.push({x:s.x,y:s.y,w:s.w,h:s.h}));
+  U.depts.forEach((lv,d)=>{for(let j=0;j<lv;j++){const s=SLOTS[d*4+j];if(s)SOLIDS.push({x:s.x,y:s.y,w:s.w,h:s.h})}});   // solo los estantes que ya existen
   SOLIDS.push({x:WHR.x,y:WHR.y,w:WHR.w,h:WHR.h});
   SOLIDS.push({x:-148,y:2490,w:148,h:8},{x:-148,y:2490,w:8,h:154},{x:-148,y:2636,w:148,h:8});
   // pared izquierda del edificio (con la puerta del almacén y, si hay baños, la del patio)
@@ -505,11 +505,19 @@ function makeSolids(){
     GMACH.forEach((m,i)=>{if(i<U.gymM)SOLIDS.push({x:m.x,y:m.y,w:m.w,h:m.h})});
   }
   BANDS.forEach(b=>{if(!bandUnlocked(b))SOLIDS.push({x:CORR_L-WALL_T,y:b.y0,w:CORR_R-CORR_L+2*WALL_T,h:b.y1-b.y0})});
-  COUNTER_X.forEach(x=>SOLIDS.push({x:x-32,y:CNT_Y,w:64,h:26}));
+  COUNTER_X.forEach((x,i)=>{if(i<U.counters)SOLIDS.push({x:x-32,y:CNT_Y,w:64,h:26})});   // solo las cajas ya compradas
   RZ_SOLIDS.forEach(r=>SOLIDS.push({...r}));
   SOLIDS.push({...SEAL});
   SOLIDS.push({x:0,y:FLOOR2_Y-4,w:30,h:8},{x:WW-30,y:FLOOR2_Y-4,w:30,h:8});
   buildGrid();
+  try{unstick(P)}catch(e){}   // si compras un estante donde estás parado, te saca
+}
+function unstick(e){
+  if(!hit(e))return;
+  for(let r=8;r<=160;r+=8)for(let k=0;k<16;k++){
+    const a=k*Math.PI/8,x=e.x+Math.cos(a)*r,y=e.y+Math.sin(a)*r;
+    if(!hit({x,y})){e.x=x;e.y=y;return}
+  }
 }
 function hit(e){return SOLIDS.some(r=>e.x>r.x-9&&e.x<r.x+r.w+9&&e.y>r.y-6&&e.y<r.y+r.h+6)}
 function moveCollide(e,dx,dy){
