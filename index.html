@@ -373,6 +373,7 @@ let shelves=[],counters=COUNTER_X.map(x=>({x,queue:[],timer:0,npc:false,cash:0})
 const camT={x:CORR_C,z:2530};
 const keys={};
 
+const BUILD='2026-12-06 b';
 var gridReady=false,lastF2='';
 function solidSig(){return U.f2+'|'+U.f3+'|'+U.wc+'|'+U.gym+'|'+U.gymM+'|'+U.depts.join(',')+'|'+U.counters}
 function syncStructures(){
@@ -3003,6 +3004,7 @@ function renderPanel(){
     ti='Menú';
     h+='<div class="row"><div class="ic">'+(S.mute?'🔇':'🔊')+'</div><div class="tx">Sonido<small>'+(S.mute?'Apagado':'Encendido')+'</small></div><button class="go" data-act="snd">'+(S.mute?'Encender':'Apagar')+'</button></div>';
     h+='<div class="row"><div class="ic">'+(S.nomusic?'🔕':'🎵')+'</div><div class="tx">Música<small>'+(S.nomusic?'Apagada':'Suave, de fondo')+'</small></div><button class="go" data-act="mus">'+(S.nomusic?'Encender':'Apagar')+'</button></div>';
+    h+='<div class="row"><div class="ic">🔖</div><div class="tx">Versión<small>'+BUILD+' · si ves una vieja, cierra y abre el juego dos veces</small></div></div>';
     h+='<div class="row"><div class="ic">📲</div><div class="tx">Instalar el juego<small>'+(deferredPrompt?'Como app en tu pantalla de inicio':'En el navegador: Compartir / menú ⋮ → Añadir a pantalla de inicio')+'</small></div>'+(deferredPrompt?'<button class="go" data-act="install">Instalar</button>':'')+'</div>';
     h+='<div class="row"><div class="ic">🗑️</div><div class="tx">Empezar de cero<small>Borra todo tu progreso</small></div><button class="go red" data-act="reset">'+(resetArm?'¿Seguro?':'Borrar')+'</button></div>';
     h+='<div class="note">Súper Tycoon · tu progreso se guarda solo<br>Modelos 3D: Kenney (kenney.nl), licencia CC0</div>';
