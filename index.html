@@ -384,7 +384,9 @@ function stepLabel(i){
 /* ---------- estado ---------- */
 let S={money:0,step:0,ips:0,t:Date.now(),mute:0};
 try{const l=JSON.parse(localStorage.getItem('supertycoon3'));if(l)S=Object.assign(S,l)}catch(e){}
+const TUT_N=6;
 migrateUps();
+if(S.tut===undefined)S.tut=(S.step>0||S.money>=50)?TUT_N:0;   // partidas que ya van avanzadas no ven la guia
 if(!S.spNext)S.spNext=Date.now()+45000;
 let U;
 function buildU(){U={f2:0,f3:0,wc:0,gym:0,gymM:0,depts:Array.from({length:18},(_,i)=>i?0:1),counters:1,cashiers:0,restockers:0,cap:4,speed:0,cash:0,ad:0,price:0};for(let i=0;i<S.step;i++)stepAt(i).a(U);UPS.forEach(u=>{for(let i=0;i<upLv(u);i++)u.a(U)})}
@@ -397,7 +399,7 @@ let shelves=[],counters=COUNTER_X.map(x=>({x,queue:[],timer:0,npc:false,cash:0})
 const camT={x:CORR_C,z:2530};
 const keys={};
 
-const BUILD='2026-12-06 f';
+const BUILD='2026-12-06 g';
 var gridReady=false,lastF2='';
 function solidSig(){return U.f2+'|'+U.f3+'|'+U.wc+'|'+U.gym+'|'+U.gymM+'|'+U.depts.join(',')+'|'+U.counters}
 function syncStructures(){
@@ -1146,6 +1148,53 @@ function updateCash(dt){
   });
 }
 
+/* ---------- guía de los primeros minutos ---------- */
+const tutOn=()=>(S.tut||0)<TUT_N;
+let tutS0=null;
+function tutNext(){
+  S.tut=(S.tut||0)+1;sfx('open');
+  if(S.tut>=TUT_N){S.gems=(S.gems||0)+1;banner={t:3.6,text:'¡Ya sabes jugar!',sub:'Sigue las metas de arriba · +1 gema'};burst(P.x,P.y,'star',14,40)}
+  else banner={t:2,text:'¡Bien!',sub:'Siguiente paso'};
+  save();
+}
+function updateTut(dt){
+  if(!tutOn())return;
+  const t=S.tut||0;if(!tutS0)tutS0={x:P.x,y:P.y};
+  if(t===0){if(Math.hypot(P.x-tutS0.x,P.y-tutS0.y)>90)tutNext()}
+  else if(t===1){if(S.money>=1||S.step>0)tutNext()}
+  else if(t===2){if(S.step>=1)tutNext()}
+  else if(t===3){if(P.carry>0)tutNext()}
+  else if(t===4){if(P.carry===0)tutNext()}
+  else if(t===5){if(U.cashiers>=1)tutNext()}
+}
+function tutTarget(){
+  const t=S.tut||0,c0=counters[0];
+  if(t===1)return c0.cash>=1?{x:c0.x-50,y:CNT_Y+14}:{x:COUNTER_X[0]+48,y:SPOT_Y};
+  if(t===2||t===5)return{x:PAD.x,y:PAD.y};
+  if(t===3)return{x:WHR.x+WHR.w/2,y:WHR.y-30};
+  if(t===4){let b=null;shelves.forEach(s=>{if(s.stock<s.max&&(!b||s.stock<b.stock))b=s});return b?{x:b.slot.front.x,y:b.slot.front.y}:null}
+  return null;
+}
+function tutText(){
+  const t=S.tut||0,cost=stepAt(S.step).c,c0=counters[0];
+  if(t===0)return '🕹️ Mueve el joystick (o las flechas) para caminar';
+  if(t===1)return c0.cash>=1?'💵 Recoge los billetes que dejó el cliente':'💁 Párate en el círculo COBRAR y atiende al cliente';
+  if(t===2)return S.money>=cost?'🟢 Párate en la plataforma verde para comprar tu primer estante':'💰 Junta $'+cost+' vendiendo · te faltan $'+fmt(cost-S.money);
+  if(t===3)return '📦 Los estantes se vacían: toma cajas en el almacén (a la izquierda)';
+  if(t===4)return '📦 Deja las cajas en un estante (sigue la flecha)';
+  return S.money>=cost?'👔 Contrata un cajero en la plataforma verde':'💰 Ahorra $'+fmt(cost)+' para contratar un cajero';
+}
+/* ---------- respaldo de la partida ---------- */
+let bkMode=null,bkText='',bkArm=false;
+function bkMake(){save();return 'ST1.'+btoa(unescape(encodeURIComponent(JSON.stringify(S))))}
+function bkParse(code){
+  try{
+    code=(code||'').trim();if(code.slice(0,4)!=='ST1.')return null;
+    const o=JSON.parse(decodeURIComponent(escape(atob(code.slice(4)))));
+    if(!o||typeof o!=='object'||typeof o.money!=='number'||typeof o.step!=='number')return null;
+    return o;
+  }catch(e){return null}
+}
 /* ---------- compras ---------- */
 function afterLevel(){
   if(tierOf(lvlN())!==decTier){applyTier();banner={t:3.6,text:'¡Tienda '+PAL.n+'!',sub:'Tu súper estrena piso y paredes'};for(let i=0;i<5;i++)burst(P.x+(Math.random()-.5)*160,P.y+(Math.random()-.5)*160,'star',10,40);sfx('open')}
@@ -1200,7 +1249,7 @@ function update(dt){
   updatePlayer(dt);updateElevator(dt);updateReveal();restockers.forEach(r=>updateRestocker(r,dt));
   custs.forEach(c=>updateCust(c,dt));custs=custs.filter(c=>!c.dead);
   mapT+=((mapOn?1:0)-mapT)*Math.min(1,dt*6);if(Math.abs((mapOn?1:0)-mapT)<.003)mapT=mapOn?1:0;mapE=mapT*mapT*(3-2*mapT);
-  updateCounters(dt);updateCash(dt);updateBins(dt);updateLitter(dt);updateRecycle(dt);updateWorkers(dt);updateGym(dt);updateEvents(dt);updatePad(dt);updateCam(dt);
+  updateCounters(dt);updateCash(dt);updateBins(dt);updateLitter(dt);updateRecycle(dt);updateWorkers(dt);updateGym(dt);updateEvents(dt);updatePad(dt);updateTut(dt);updateCam(dt);
   parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vz*dt;p.h+=p.vh*dt;if(p.type!=='text'){p.vh-=300*dt;if(p.h<2){p.h=2;p.vh*=-.35;p.vx*=.6;p.vz*=.6}}p.l-=dt});parts=parts.filter(p=>p.l>0);
   ipsT+=dt;if(ipsT>=5){S.ips=S.ips*.8+(incomeAcc/ipsT)*.2;incomeAcc=0;ipsT=0}
 }
@@ -2740,6 +2789,14 @@ function indicator(tx,ty,col,iconFn){
   ctx.restore();
 }
 function drawIndicators(){
+  if(tutOn()){
+    const tg=tutTarget();
+    if(tg){
+      const p=proj(tg.x,tg.y,56+Math.sin(T*6)*8);
+      if(onScr(p)&&floorOf(tg.y)===floorOf(P.y)){ctx.fillStyle='#ffd33a';ctx.strokeStyle='#7a5a00';ctx.lineWidth=3;ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-15,p.y-24);ctx.lineTo(p.x+15,p.y-24);ctx.closePath();ctx.fill();ctx.stroke()}
+      else indicator(tg.x,tg.y,'#ffd33a',()=>label('!',0,6,18,'#fff','#7a5a00'));
+    }
+  }
   if(P.carry===0)indicator(WHR.x+WHR.w/2,WHR.y-30,'#c9954f',()=>{ctx.fillStyle='#e9d9b0';rr(-8,-7,16,13,3);ctx.fill();ctx.strokeStyle='#7a5524';ctx.lineWidth=1.3;ctx.stroke();ctx.fillStyle='#b88442';ctx.fillRect(-1.5,-7,3,13)});
   if(P.carry>0){
     let b=null;shelves.forEach(s=>{if(s.stock<s.max&&(!b||s.stock<b.stock))b=s});
@@ -3034,7 +3091,7 @@ function buySkill(){
 }
 function renderPanel(){
   const p=$('panel');
-  if(!panelKind){p.classList.remove('show');return}
+  if(!panelKind){p.classList.remove('show');bkMode=null;bkArm=false;return}
   let ti='',h='';
   const row=(ic,tx,sub,v)=>'<div class="row"><div class="ic">'+ic+'</div><div class="tx">'+tx+(sub?'<small>'+sub+'</small>':'')+'</div><div class="v">'+v+'</div></div>';
   if(panelKind==='staff'){
@@ -3094,6 +3151,10 @@ function renderPanel(){
     h+='<div class="row"><div class="ic">'+(S.nomusic?'🔕':'🎵')+'</div><div class="tx">Música<small>'+(S.nomusic?'Apagada':'Suave, de fondo')+'</small></div><button class="go" data-act="mus">'+(S.nomusic?'Encender':'Apagar')+'</button></div>';
     h+='<div class="row"><div class="ic">🔖</div><div class="tx">Versión<small>'+BUILD+' · si ves una vieja, cierra y abre el juego dos veces</small></div></div>';
     h+='<div class="row"><div class="ic">📲</div><div class="tx">Instalar el juego<small>'+(deferredPrompt?'Como app en tu pantalla de inicio':'En el navegador: Compartir / menú ⋮ → Añadir a pantalla de inicio')+'</small></div>'+(deferredPrompt?'<button class="go" data-act="install">Instalar</button>':'')+'</div>';
+    h+='<div class="row"><div class="ic">🎓</div><div class="tx">Guía de inicio<small>'+(tutOn()?'Paso '+((S.tut||0)+1)+' de '+TUT_N:'Completada')+'</small></div><button class="go" data-act="'+(tutOn()?'tutskip':'tutreset')+'">'+(tutOn()?'Saltar':'Repetir')+'</button></div>';
+    h+='<div class="row"><div class="ic">💾</div><div class="tx">Respaldo<small>Guarda tu partida en un código para otro celular</small></div><button class="go" data-act="bkcopy">Copiar</button><button class="go" data-act="bkpaste">Pegar</button></div>';
+    if(bkMode==='show')h+='<div class="row"><div class="tx" style="width:100%">Copia este código y guárdalo:<br><textarea id="bkta" readonly rows="3" style="width:100%;margin-top:6px;font-size:11px">'+bkText+'</textarea></div></div>';
+    if(bkMode==='paste')h+='<div class="row"><div class="tx" style="width:100%">Pega aquí tu código:<br><textarea id="bkta" rows="3" style="width:100%;margin-top:6px;font-size:11px"></textarea><div style="margin-top:6px"><button class="go" data-act="bkload">'+(bkArm?'¿Seguro? Reemplaza tu partida':'Cargar')+'</button> <button class="go red" data-act="bkcancel">Cancelar</button></div></div></div>';
     h+='<div class="row"><div class="ic">🗑️</div><div class="tx">Empezar de cero<small>Borra todo tu progreso</small></div><button class="go red" data-act="reset">'+(resetArm?'¿Seguro?':'Borrar')+'</button></div>';
     h+='<div class="note">Súper Tycoon · tu progreso se guarda solo<br>Modelos 3D: Kenney (kenney.nl), licencia CC0</div>';
   }
@@ -3117,8 +3178,23 @@ $('panel').addEventListener('click',e=>{
   else if(a==='omit'){if(!custs.some(c=>c.sp!=null)&&(S.gems||0)>=3){S.gems-=3;S.spNext=0;sfx('buy');save()}}
   else if(a==='snd'){S.mute=S.mute?0:1;audio();musicSync();save()}
   else if(a==='mus'){S.nomusic=S.nomusic?0:1;audio();musicSync();save()}
+  else if(a==='tutskip'){S.tut=TUT_N;save()}
+  else if(a==='tutreset'){S.tut=0;tutS0=null;save();panelKind=null}
+  else if(a==='bkcopy'){
+    const code=bkMake();bkText=code;bkMode='show';
+    try{navigator.clipboard.writeText(code).then(()=>{banner={t:2.6,text:'¡Código copiado!',sub:'Pégalo en el otro celular, en Menú → Respaldo → Pegar'}}).catch(()=>{banner={t:3,text:'Copia el código de abajo',sub:'No se pudo copiar solo'}})}catch(e){banner={t:3,text:'Copia el código de abajo',sub:'No se pudo copiar solo'}}
+  }
+  else if(a==='bkpaste'){bkMode='paste';bkText='';bkArm=false}
+  else if(a==='bkcancel'){bkMode=null;bkArm=false}
+  else if(a==='bkload'){
+    const ta=$('bkta');bkText=ta?ta.value:bkText;const o=bkParse(bkText);
+    if(!o){bkArm=false;banner={t:3,text:'Código no válido',sub:'Revisa que esté completo, empieza con ST1.'}}
+    else if(!bkArm){bkArm=true;setTimeout(()=>{bkArm=false;panelHtml=''},4000)}
+    else{noSave=true;try{localStorage.setItem('supertycoon3',JSON.stringify(o))}catch(e){}location.reload();return}
+  }
   else if(a==='reset'){if(!resetArm){resetArm=true;setTimeout(()=>{resetArm=false;panelHtml=''},3000)}else{noSave=true;try{localStorage.removeItem('supertycoon3')}catch(e){}location.reload()}}
   panelHtml='';renderPanel();
+  if(bkMode==='paste'){const ta=$('bkta');if(ta&&bkText)ta.value=bkText}
 });
 $('ebtns').addEventListener('click',e=>{const b=e.target.closest('[data-to]');if(!b)return;audio();const to=+b.dataset.to;hideElev();startRide(to)});
 $('btnMenu').onclick=()=>{audio();openPanel('menu')};
@@ -3136,6 +3212,7 @@ const setTx=(el,t)=>{if(_tx.get(el)!==t){_tx.set(el,t);el.textContent=t}};
 const setCl=(el,c,on)=>{if(el.classList.contains(c)!==on)el.classList.toggle(c,on)};
 let panelT=0,curTier=-1;
 function goalText(){
+  if(tutOn())return tutText();
   const st=stepAt(S.step),cost=st.c,gc=st.g||0;
   if(truck)return '🚚 ¡Recoge la caja del camión!';
   if(custs.some(c=>c.thief&&c.state==='thiefRun'))return '🕵️ ¡Atrapa al ladrón!';
