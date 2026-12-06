@@ -207,9 +207,9 @@ const KINDS=[
   {n:'Restaurante',col:'#ff7a4d',p:85},{n:'Ropa',col:'#6cb8ff',p:150},{n:'Zapatos',col:'#9a7bff',p:170}];
 const VM=[1,1.1,1.2,1.3,1.45,1.6,1.8,2];
 // al empezar los productos valen más para que las primeras compras lleguen rápido; baja a precio normal hacia la mejora 40
-const early=()=>1+1.8*Math.max(0,1-S.step/40);
+const early=()=>1+1.8*Math.max(0,1-lvlN()/40);
 // los ingresos crecen con el avance para que cada mejora siga llegando en un tiempo razonable
-const incMult=()=>Math.pow(1.06,Math.min(88,Math.max(0,S.step-12)));
+const incMult=()=>Math.pow(1.06,Math.min(88,Math.max(0,lvlN()-12)));
 const prodPrice=(d,v)=>Math.round(KINDS[d].p*VM[v]*early()*incMult());
 const PNAMES=[
   ['Manzanas','Plátanos','Naranjas','Uvas','Fresas','Peras','Sandía','Limones'],
@@ -347,6 +347,29 @@ STEPS.push({n:'Planta 2',c:45000,a:u=>u.f2=1});
     }
   }
 })();
+/* ---------- mejoras sueltas: cada una tiene su propia plataforma en la tienda (no van en la fila) ---------- */
+const UPK={'Marketing':'ad','Mochila +2':'cap','Zapatillas':'speed','Cajas rápidas':'cash','Precios +10%':'price'};
+const ALLSTEPS=STEPS.slice(),UPCOST={ad:[],cap:[],speed:[],cash:[],price:[]};
+ALLSTEPS.forEach(s=>{const k=s.dept==null&&UPK[s.n];if(k){s.up=k;UPCOST[k].push(s.c)}});
+STEPS.splice(0,STEPS.length,...ALLSTEPS.filter(s=>!s.up));
+const UPS=[
+  {k:'cap',n:'Mochila +2',at:2,max:5,x:150,y:2530,a:u=>u.cap+=2},
+  {k:'ad',n:'Marketing',at:3,max:10,x:390,y:2590,a:u=>u.ad++},
+  {k:'speed',n:'Zapatillas',at:4,max:3,x:270,y:2590,a:u=>u.speed++},
+  {k:'cash',n:'Cajas rápidas',at:7,max:4,x:620,y:2590,a:u=>u.cash++},
+  {k:'price',n:'Precios +10%',at:9,max:10,x:730,y:2540,a:u=>u.price++}];
+const upLv=u=>(S.up&&S.up[u.k])||0;
+const upCost=(u,lv)=>{const L=UPCOST[u.k];return lv<L.length?L[lv]:Math.round(Math.max(L[L.length-1]*Math.pow(2,lv-L.length+1),stepAt(S.step).c*.04))};
+const upOn=u=>S.step>=u.at&&upLv(u)<u.max;
+const upCount=()=>UPS.reduce((a,u)=>a+upLv(u),0);
+const lvlN=()=>S.step+upCount();   // nivel de la tienda: compras de la fila + mejoras
+function migrateUps(){
+  if(S.ver>=2)return;
+  S.up={ad:0,cap:0,speed:0,cash:0,price:0};let ns=0;
+  for(let i=0;i<S.step;i++){const o=i<ALLSTEPS.length?ALLSTEPS[i]:null;if(o&&o.up)S.up[o.up]++;else ns++}
+  UPS.forEach(u=>S.up[u.k]=Math.min(S.up[u.k],u.max));
+  S.step=ns;S.ver=2;
+}
 function stepAt(i){
   if(i<STEPS.length)return STEPS[i];
   return {n:'Marketing +',c:Math.round(900000*Math.pow(1.35,i-STEPS.length)),a:u=>{u.ad=Math.min(u.ad+1,20);u.price++}};
@@ -361,9 +384,10 @@ function stepLabel(i){
 /* ---------- estado ---------- */
 let S={money:0,step:0,ips:0,t:Date.now(),mute:0};
 try{const l=JSON.parse(localStorage.getItem('supertycoon3'));if(l)S=Object.assign(S,l)}catch(e){}
+migrateUps();
 if(!S.spNext)S.spNext=Date.now()+45000;
 let U;
-function buildU(){U={f2:0,f3:0,wc:0,gym:0,gymM:0,depts:Array.from({length:18},(_,i)=>i?0:1),counters:1,cashiers:0,restockers:0,cap:4,speed:0,cash:0,ad:0,price:0};for(let i=0;i<S.step;i++)stepAt(i).a(U)}
+function buildU(){U={f2:0,f3:0,wc:0,gym:0,gymM:0,depts:Array.from({length:18},(_,i)=>i?0:1),counters:1,cashiers:0,restockers:0,cap:4,speed:0,cash:0,ad:0,price:0};for(let i=0;i<S.step;i++)stepAt(i).a(U);UPS.forEach(u=>{for(let i=0;i<upLv(u);i++)u.a(U)})}
 buildU();
 if(S.rv===undefined){S.rv=0;U.depts.forEach((v,d)=>{if(v>0)S.rv|=1<<d})}   // partidas viejas: lo ya desbloqueado se ve de inmediato
 const isRev=d=>!!((S.rv||0)&(1<<d));
@@ -373,7 +397,7 @@ let shelves=[],counters=COUNTER_X.map(x=>({x,queue:[],timer:0,npc:false,cash:0})
 const camT={x:CORR_C,z:2530};
 const keys={};
 
-const BUILD='2026-12-06 c';
+const BUILD='2026-12-06 d';
 var gridReady=false,lastF2='';
 function solidSig(){return U.f2+'|'+U.f3+'|'+U.wc+'|'+U.gym+'|'+U.gymM+'|'+U.depts.join(',')+'|'+U.counters}
 function syncStructures(){
@@ -678,7 +702,7 @@ function afterPay(c){
   else leave(c);
 }
 // ---- gimnasio ----
-const gymPrice=t=>Math.round(GBASE[t]*Math.pow(1.05,S.step)*(1+.1*U.price)*(1+.1*skN(0))*(1+.03*cardsDone())*(Date.now()<(S.turboEnd||0)?2:1));
+const gymPrice=t=>Math.round(GBASE[t]*Math.pow(1.05,lvlN())*(1+.1*U.price)*(1+.1*skN(0))*(1+.03*cardsDone())*(Date.now()<(S.turboEnd||0)?2:1));
 function spawnGym(){
   const fr=GMACH.filter((m,i)=>i<U.gymM&&!m.user&&!m.dirty);
   if(!fr.length)return;
@@ -1123,7 +1147,25 @@ function updateCash(dt){
 }
 
 /* ---------- compras ---------- */
+function afterLevel(){
+  if(tierOf(lvlN())!==decTier){applyTier();banner={t:3.6,text:'¡Tienda '+PAL.n+'!',sub:'Tu súper estrena piso y paredes'};for(let i=0;i<5;i++)burst(P.x+(Math.random()-.5)*160,P.y+(Math.random()-.5)*160,'star',10,40);sfx('open')}
+}
+function updateStations(dt){
+  UPS.forEach(u=>{
+    if(!upOn(u)){u.t=0;return}
+    const cost=upCost(u,upLv(u));
+    if(Math.hypot(P.x-u.x,P.y-u.y)<34&&floorOf(P.y)===1&&S.money>=cost){
+      u.t=(u.t||0)+dt;
+      if(u.t>=.7){
+        u.t=0;S.money-=cost;if(!S.up)S.up={};S.up[u.k]=upLv(u)+1;u.a(U);
+        banner={t:2.4,text:'¡'+u.n+'!',sub:'Nivel '+upLv(u)+(upLv(u)>=u.max?' (máximo)':'')};
+        burst(u.x,u.y,'star',12,30);sfx('buy');afterLevel();save();
+      }
+    }else u.t=Math.max(0,(u.t||0)-dt*2);
+  });
+}
 function updatePad(dt){
+  updateStations(dt);
   const cost=stepAt(S.step).c,gc=stepAt(S.step).g||0;
   if(Math.hypot(P.x-PAD.x,P.y-PAD.y)<34&&S.money>=cost&&(S.gems||0)>=gc){
     padT+=dt;
@@ -1136,7 +1178,7 @@ function updatePad(dt){
       else if(st0.gm!=null)banner.sub='Vendrán más atletas a entrenar';
       else if(st0.dept!=null&&!isRev(st0.dept)&&floorOf(ROOMS[st0.dept].y)!==1)banner.sub='Míralo en la Planta '+floorOf(ROOMS[st0.dept].y);burst(PAD.x,PAD.y,'star',14,30);sfx(lab==='Planta 2'?'open':'buy');
       placePad();
-      if(tierOf(S.step)!==decTier){applyTier();banner={t:3.6,text:'¡Tienda '+PAL.n+'!',sub:'Tu súper estrena piso y paredes'};for(let i=0;i<5;i++)burst(P.x+(Math.random()-.5)*160,P.y+(Math.random()-.5)*160,'star',10,40);sfx('open')}
+      afterLevel();
       save();
     }
   }else padT=Math.max(0,padT-dt*2);
@@ -1533,7 +1575,7 @@ const TIERS=[
 ];
 const TIER_AT=[0,12,30,50,70];
 function tierOf(st){let t=0;TIER_AT.forEach((a,i)=>{if(st>=a)t=i});return t}
-let decTier=tierOf(S.step),PAL=TIERS[decTier];
+let decTier=tierOf(lvlN()),PAL=TIERS[decTier];
 function floorPaint3D(){
   // Planta 1: baldosas
   for(let y=FLOOR2_Y,r=0;y<WH;y+=32,r++)for(let x=0,c=0;x<WW;x+=32,c++){
@@ -1659,7 +1701,7 @@ function applyShelfStyle(s){
   if(s.trim){s.trim.visible=!!st.b;if(st.b)s.trimM.forEach(o=>o.material=M(st.b))}
 }
 function applyTier(){
-  decTier=tierOf(S.step);PAL=TIERS[decTier];tintWalls();repaintGround();
+  decTier=tierOf(lvlN());PAL=TIERS[decTier];tintWalls();repaintGround();
   if(typeof shelves!=='undefined')shelves.forEach(applyShelfStyle);
   if(typeof ctr3d!=='undefined')ctr3d.forEach(applyCounterStyle);
 }
@@ -2320,7 +2362,29 @@ function placePad(){
   const t=padTarget();PAD.x=t.x;PAD.y=t.y;
   if(pad3.g){pad3.g.position.set(PAD.x,0,PAD.y);grpOf(PAD.y).add(pad3.g)}
 }
-function padFaceTex(aff,lab,cost,prog,gc=0,haveM=aff,haveG=true){
+const st3={};
+function buildStations3D(){
+  UPS.forEach(u=>{
+    const g=new THREE.Group();g.position.set(u.x,0,u.y);gF1.add(g);
+    const base=mesh(gBox,new THREE.MeshLambertMaterial({color:'#667a89'}),0,3,0,68,6,72,g);
+    const face=decal(g,textTex(8,8,()=>{}),-30,-34,60,68,6.5);
+    const rg=new THREE.RingGeometry(40,48,36);rg.rotateX(-Math.PI/2);
+    const glow=new THREE.Mesh(rg,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.12,depthWrite:false}));glow.position.y=1;g.add(glow);
+    g.visible=false;u.o={g,base,face,glow,key:'',born:-9,shown:false};
+  });
+}
+function syncStations3D(){
+  UPS.forEach(u=>{
+    const o=u.o;if(!o)return;const on=upOn(u);
+    if(o.shown!==on){o.shown=on;o.g.visible=on;if(on)o.born=T<2?-9:T}
+    if(!on)return;
+    const lv=upLv(u),cost=upCost(u,lv),aff=S.money>=cost,pb=Math.round(Math.min(1,(u.t||0)/.7)*8),key=lv+'|'+(aff?1:0)+'|'+pb;
+    if(key!==o.key){o.key=key;o.face.material.map.dispose();o.face.material.map=padFaceTex(aff,u.n,cost,pb/8,0,aff,true,lv+1);o.face.material.needsUpdate=true;o.base.material.color.set(aff?'#26b862':'#667a89');o.glow.material.color.set(aff?0x58ff98:0xffffff)}
+    const p=.5+.5*Math.sin(T*4);o.glow.material.opacity=aff?.35+p*.45:.12;o.glow.scale.setScalar(1+p*.06);
+    const a=Math.min(1,(T-o.born)/.5);o.g.scale.setScalar(Math.max(.01,1+2.70158*Math.pow(a-1,3)+1.70158*Math.pow(a-1,2)));
+  });
+}
+function padFaceTex(aff,lab,cost,prog,gc=0,haveM=aff,haveG=true,lv=0){
   return cvTex(120,136,()=>{
     ctx.save();ctx.scale(2,2);
     ctx.fillStyle=grad(0,0,0,68,aff?'#58e890':'#8fa2b0',aff?'#26b862':'#667a89');rr(1,1,58,66,10);ctx.fill();
@@ -2333,6 +2397,7 @@ function padFaceTex(aff,lab,cost,prog,gc=0,haveM=aff,haveG=true){
     ctx.fillStyle='#0006';rr(5,50,50,13,6.5);ctx.fill();
     drawCoin(11,56.5,4.5);label(fmt(cost),17,60,gc?8.5:10,haveM?'#ffe27a':'#ffb3b3',null,'left');
     if(gc)label('◆'+gc,54,60,8.5,haveG?'#8fe8ff':'#ffb3b3',null,'right');
+    if(lv)label('Nv'+lv,55,9,8.5,'#fff','#0009','right');
     if(prog>0){ctx.fillStyle='#0008';rr(2,64,56,3,1.5);ctx.fill();ctx.fillStyle='#ffe27a';rr(2,64,56*prog,3,1.5);ctx.fill()}
     ctx.restore();
   });
@@ -2541,7 +2606,7 @@ function syncWC3D(dt){
   wc3.rolls.forEach((list,k)=>{const n=Math.min(4,Math.ceil(WCS.p[k]/2-1e-6));list.forEach(([a,b],i)=>{a.visible=b.visible=i<n})});
 }
 function buildWorld3D(){
-  buildGround();buildGround3();buildShell3D();buildRooms3D();buildCounters3D();buildWarehouse3D();buildBins3D();buildRecycling3D();buildElevators3D();buildPad3D();placePad();buildBrick3D();buildWC3D();buildGym3D();buildTruck3D();buildHallDeco3D();tintWalls();
+  buildGround();buildGround3();buildShell3D();buildRooms3D();buildCounters3D();buildWarehouse3D();buildBins3D();buildRecycling3D();buildElevators3D();buildPad3D();placePad();buildStations3D();buildBrick3D();buildWC3D();buildGym3D();buildTruck3D();buildHallDeco3D();tintWalls();
 }
 
 /* ---------- proyección 3D -> pantalla ---------- */
@@ -2569,7 +2634,7 @@ function syncScene(dt){
   brick3.a.visible=!map&&pf===1&&!!U.f2;brick3.b.visible=!map&&pf===2&&(isRev(10)||isRev(11));brick3.cap.visible=brick3.b.visible;
   const seeF=y=>map||floorOf(y)===pf;
   shelves.forEach(syncShelf3D);
-  syncRooms3D(dt);syncWC3D(dt);syncGym3D(dt);syncTruck3D();syncElevators3D();syncPad3D();
+  syncRooms3D(dt);syncWC3D(dt);syncGym3D(dt);syncTruck3D();syncElevators3D();syncPad3D();syncStations3D();
   // mostradores y billetes
   counters.forEach((cn,i)=>{
     const c3=ctr3d[i];
@@ -2870,7 +2935,7 @@ const MIS=[
   {k:'served',ic:'🛒',n:'Atiende clientes',base:10,val:()=>S.served||0},
   {k:'recycled',ic:'♻️',n:'Recicla bolsas',base:3,val:()=>S.recycled||0},
   {k:'cleaned',ic:'🧹',n:'Limpia basura',base:4,val:()=>S.cleaned||0},
-  {k:'step',ic:'🏗️',n:'Haz mejoras',base:2,val:()=>S.step},
+  {k:'step',ic:'🏗️',n:'Haz mejoras',base:2,val:()=>lvlN()},
   {k:'thieves',ic:'🕵️',n:'Atrapa ladrones',base:1,val:()=>S.thieves||0},
   {k:'trucks',ic:'🚚',n:'Recibe camiones',base:2,val:()=>S.trucks||0}
 ];
@@ -3008,7 +3073,7 @@ function renderPanel(){
     });
   }else if(panelKind==='stat'){
     ti='Logros';h+=TABS('stat');
-    h+=row('⭐','Nivel de la tienda','',S.step+1);
+    h+=row('⭐','Nivel de la tienda','',lvlN()+1);
     h+=row('🛒','Clientes atendidos','',fmt(S.served||0));
     h+=row('💰','Ingresos por minuto','',fmt(Math.round(S.ips*60)));
     h+=row('♻️','Bolsas recicladas','',fmt(S.recycled||0));
@@ -3077,15 +3142,16 @@ function goalText(){
   if(U.wc&&WCS.p.some(v=>v<.25))return '🧻 Falta papel en el baño';
   if(U.gym&&GMACH.some((m,i)=>i<U.gymM&&m.dirty))return '🧽 Limpia las máquinas del gimnasio';
   if(litter.length)return '🧹 Limpia la basura del piso';
+  {const up=UPS.find(u=>upOn(u)&&S.money>=upCost(u,upLv(u)));if(up&&P.carry===0)return '⬆️ Mejora disponible: '+up.n+' (su plataforma está en la tienda)'}
   return '🎯 Ahorra para: '+stepLabel(S.step)+' $'+fmt(cost)+(gc?' ◆'+gc:'');
 }
 function ui(){
   const cost=stepAt(S.step).c,now=Date.now();
-  const tier=Math.min(5,Math.floor(S.step/5));
+  const tier=Math.min(5,Math.floor(lvlN()/5));
   if(tier!==curTier){if(curTier>=0&&tier>curTier)banner={t:3.4,text:'¡Nueva decoración!',sub:'Tu interfaz sube de estilo'};curTier=tier;$('app').dataset.t=tier}
   setTx($('goal'),goalText());
   setTx(elMoney,fmt(S.money));setTx(elGems,fmt(S.gems||0));
-  setTx(elLvl,S.step+1);
+  setTx(elLvl,lvlN()+1);
   elFill.style.width=Math.min(100,S.money/cost*100)+'%';
   setTx(elTxt,fmt(S.money)+' / '+fmt(cost)+(stepAt(S.step).g?' · ◆'+stepAt(S.step).g:''));
   const pend=counters.reduce((a,c)=>a+(c.cash||0),0)+(RPILE.cash||0);
