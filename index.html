@@ -283,11 +283,11 @@ const STEPS=[
   {n:'Contratar cajero',c:70,a:u=>u.cashiers++},
   {n:'Mochila +2',c:60,a:u=>u.cap+=2},
   sala(1,120),
-  {n:'Publicidad',c:160,a:u=>u.ad++},
+  {n:'Marketing',c:160,a:u=>u.ad++},
   {n:'Zapatillas',c:100,a:u=>u.speed++},
   {n:'Segunda caja',c:250,a:u=>u.counters++},
   est(0,260),
-  {n:'Publicidad',c:220,a:u=>u.ad++},
+  {n:'Marketing',c:220,a:u=>u.ad++},
   {n:'Contratar cajero',c:300,a:u=>u.cashiers++},
   sala(2,450),
   {n:'Cajas rápidas',c:400,a:u=>u.cash++},
@@ -296,7 +296,7 @@ const STEPS=[
   sala(3,800),
   {n:'Precios +10%',c:700,a:u=>u.price++},
   est(2,900),
-  {n:'Publicidad',c:900,a:u=>u.ad++},
+  {n:'Marketing',c:900,a:u=>u.ad++},
   {n:'Tercera caja',c:1200,a:u=>u.counters++},
   est(0,1300),
   {n:'Baños',c:1400,a:u=>u.wc=1},
@@ -326,7 +326,7 @@ const STEPS=[
 STEPS.push({n:'Planta 2',c:45000,a:u=>u.f2=1});
 (function(){
   let c=60000;const g=()=>{const v=Math.round(c);c*=1.17;return v};
-  const ups=[{n:'Publicidad',a:u=>u.ad++},{n:'Precios +10%',a:u=>u.price++},{n:'Mochila +2',a:u=>u.cap+=2}];
+  const ups=[{n:'Marketing',a:u=>u.ad++},{n:'Precios +10%',a:u=>u.price++},{n:'Mochila +2',a:u=>u.cap+=2}];
   for(let d=6;d<12;d++){
     STEPS.push(sala(d,g()));STEPS.push(est(d,g()));
     if(d%2===1){const u=ups[(d>>1)%3];STEPS.push({n:u.n,c:g(),a:u.a})}
@@ -373,7 +373,7 @@ let shelves=[],counters=COUNTER_X.map(x=>({x,queue:[],timer:0,npc:false,cash:0})
 const camT={x:CORR_C,z:2530};
 const keys={};
 
-const BUILD='2026-12-06 b';
+const BUILD='2026-12-06 c';
 var gridReady=false,lastF2='';
 function solidSig(){return U.f2+'|'+U.f3+'|'+U.wc+'|'+U.gym+'|'+U.gymM+'|'+U.depts.join(',')+'|'+U.counters}
 function syncStructures(){
@@ -1055,14 +1055,14 @@ function updateRecycle(dt){
   }else depT=0;
 }
 
-/* ---------- trabajadores de reciclaje: con la Publicidad empiezan a limpiar ---------- */
+/* ---------- trabajadores de reciclaje: con el Marketing empiezan a limpiar ---------- */
 const workerOn=i=>U.ad>=2+2*i;
 function updateWorkers(dt){
   RWORKERS.forEach((w,i)=>{
     if(w.x===undefined){w.x=w.bx;w.y=w.by;w.path=[];w.state='idle';w.t=0;w.moving=false;w.wait=0;w.ann=workerOn(i)}
     w.moving=false;
     const on=workerOn(i);
-    if(on&&!w.ann){w.ann=true;banner={t:3.4,text:'¡Un trabajador empieza a limpiar!',sub:'Gracias a la Publicidad recoge la basura y la recicla'};sfx('open')}
+    if(on&&!w.ann){w.ann=true;banner={t:3.4,text:'¡Un trabajador empieza a limpiar!',sub:'Gracias al Marketing recoge la basura y la recicla'};sfx('open')}
     if(!on){w.state='idle';return}
     if(w.state==='idle'){
       w.t-=dt;if(w.t>0)return;w.t=1.2;
@@ -1135,6 +1135,7 @@ function updatePad(dt){
       else if(lab==='Gimnasio')banner.sub='Mira a la derecha de la zona de cajas';
       else if(st0.gm!=null)banner.sub='Vendrán más atletas a entrenar';
       else if(st0.dept!=null&&!isRev(st0.dept)&&floorOf(ROOMS[st0.dept].y)!==1)banner.sub='Míralo en la Planta '+floorOf(ROOMS[st0.dept].y);burst(PAD.x,PAD.y,'star',14,30);sfx(lab==='Planta 2'?'open':'buy');
+      placePad();
       if(tierOf(S.step)!==decTier){applyTier();banner={t:3.6,text:'¡Tienda '+PAL.n+'!',sub:'Tu súper estrena piso y paredes'};for(let i=0;i<5;i++)burst(P.x+(Math.random()-.5)*160,P.y+(Math.random()-.5)*160,'star',10,40);sfx('open')}
       save();
     }
@@ -1361,7 +1362,7 @@ function drawIcon(lab,x,y){
   else if(lab.startsWith('Zapatillas')){ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(-9,5);ctx.lineTo(-9,-1);ctx.quadraticCurveTo(-2,-2,0,-7);ctx.lineTo(3,-7);ctx.quadraticCurveTo(4,0,10,2);ctx.lineTo(10,5);ctx.closePath();ctx.fill();ctx.fillStyle='#2f7de1';ctx.fillRect(-9,3,19,3);ctx.strokeStyle='#2a3350';ctx.lineWidth=1;ctx.stroke()}
   else if(/rápidas/.test(lab)){ctx.fillStyle='#ffe27a';ctx.beginPath();ctx.moveTo(2,-9);ctx.lineTo(-6,2);ctx.lineTo(-1,2);ctx.lineTo(-3,9);ctx.lineTo(6,-2);ctx.lineTo(1,-2);ctx.closePath();ctx.fill();ctx.strokeStyle='#b87400';ctx.lineWidth=1;ctx.stroke()}
   else if(/caja/.test(lab)){ctx.fillStyle='#4d586b';rr(-9,0,18,9,3);ctx.fill();ctx.fillStyle='#8fe3ff';rr(-7,-8,14,9,2);ctx.fill();ctx.strokeStyle='#2f3a4a';ctx.lineWidth=1;ctx.stroke()}
-  else if(lab.startsWith('Publicidad')){ctx.fillStyle='#ff5a4d';ctx.beginPath();ctx.moveTo(-8,-3);ctx.lineTo(4,-9);ctx.lineTo(4,9);ctx.lineTo(-8,3);ctx.closePath();ctx.fill();ctx.fillStyle='#fff';rr(-11,-3,5,6,1);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(5,0,5,-1,1);ctx.stroke()}
+  else if(lab.startsWith('Marketing')){ctx.fillStyle='#ff5a4d';ctx.beginPath();ctx.moveTo(-8,-3);ctx.lineTo(4,-9);ctx.lineTo(4,9);ctx.lineTo(-8,3);ctx.closePath();ctx.fill();ctx.fillStyle='#fff';rr(-11,-3,5,6,1);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(5,0,5,-1,1);ctx.stroke()}
   else if(lab.startsWith('Precios')){drawCoin(0,0,9);ctx.fillStyle='#fff';ctx.font=`800 9px ${FONT}`;ctx.textAlign='center'}
   else if(lab.startsWith('Gimnasio')||lab.startsWith('Máquina')){ctx.fillStyle='#8a93a6';ctx.fillRect(-9,-1.4,18,2.8);ctx.fillStyle='#2b2f37';rr(-11,-6,4,12,1.5);ctx.fill();rr(7,-6,4,12,1.5);ctx.fill();ctx.fillStyle='#e8483c';rr(-7.6,-4,3,8,1);ctx.fill();rr(4.6,-4,3,8,1);ctx.fill()}
   else if(lab.startsWith('Baños')){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,8,0,7);ctx.fill();ctx.strokeStyle='#9aa7b8';ctx.lineWidth=1.6;ctx.stroke();ctx.fillStyle='#b8c4d4';ctx.beginPath();ctx.arc(0,0,3.2,0,7);ctx.fill()}
@@ -2303,6 +2304,22 @@ function buildPad3D(){
   pad3.glow=new THREE.Mesh(rg,new THREE.MeshBasicMaterial({color:0x58e890,transparent:true,opacity:.5,depthWrite:false}));pad3.glow.position.y=1;g.add(pad3.glow);
   pad3.key='';
 }
+// la plataforma de compra aparece en el lugar donde se va a poner lo que compras
+function padTarget(){
+  const st=stepAt(S.step),n=st.n;
+  if(st.dept!=null&&n==='Estante'&&U.depts[st.dept]>0&&U.depts[st.dept]<4&&isRev(st.dept)){const sl=SLOTS[st.dept*4+U.depts[st.dept]];if(sl)return{x:sl.x+sl.w/2,y:sl.y+sl.h/2}}
+  if((n==='Segunda caja'||n==='Tercera caja'||n==='Cuarta caja')&&COUNTER_X[U.counters]!=null)return{x:COUNTER_X[U.counters],y:CNT_Y+13};
+  if(n==='Contratar cajero'&&U.cashiers<U.counters)return{x:COUNTER_X[U.cashiers]+48,y:SPOT_Y+55};
+  if(n==='Contratar repositor')return{x:50,y:2552};
+  if(n==='Baños')return{x:50,y:2340};
+  if(n==='Gimnasio')return{x:950,y:2322};
+  if(st.gm!=null&&U.gym){const m=GMACH[U.gymM];if(m)return{x:m.x+m.w/2,y:m.y+m.h/2}}
+  return{x:CORR_C,y:2282};
+}
+function placePad(){
+  const t=padTarget();PAD.x=t.x;PAD.y=t.y;
+  if(pad3.g){pad3.g.position.set(PAD.x,0,PAD.y);grpOf(PAD.y).add(pad3.g)}
+}
 function padFaceTex(aff,lab,cost,prog,gc=0,haveM=aff,haveG=true){
   return cvTex(120,136,()=>{
     ctx.save();ctx.scale(2,2);
@@ -2524,7 +2541,7 @@ function syncWC3D(dt){
   wc3.rolls.forEach((list,k)=>{const n=Math.min(4,Math.ceil(WCS.p[k]/2-1e-6));list.forEach(([a,b],i)=>{a.visible=b.visible=i<n})});
 }
 function buildWorld3D(){
-  buildGround();buildGround3();buildShell3D();buildRooms3D();buildCounters3D();buildWarehouse3D();buildBins3D();buildRecycling3D();buildElevators3D();buildPad3D();buildBrick3D();buildWC3D();buildGym3D();buildTruck3D();buildHallDeco3D();tintWalls();
+  buildGround();buildGround3();buildShell3D();buildRooms3D();buildCounters3D();buildWarehouse3D();buildBins3D();buildRecycling3D();buildElevators3D();buildPad3D();placePad();buildBrick3D();buildWC3D();buildGym3D();buildTruck3D();buildHallDeco3D();tintWalls();
 }
 
 /* ---------- proyección 3D -> pantalla ---------- */
@@ -2813,7 +2830,7 @@ function drawOverlay(){
     // texto bajo la plataforma de compra
     {
       const p=proj(PAD.x,PAD.y+62,2);
-      if(onScr(p)&&pf===1){
+      if(onScr(p)&&pf===floorOf(PAD.y)){
         label('Luego: '+stepLabel(S.step+1).replace('Contratar ',''),p.x,p.y,10,'#fff','#0007');
         label('$'+fmt(stepAt(S.step+1).c),p.x,p.y+12,10,'#ffe27a','#0007');
       }
@@ -2954,7 +2971,7 @@ function renderPanel(){
     h+=row('💁','Cajeros','Cobran solos en las cajas',U.cashiers+' / '+U.counters);
     h+=row('📦','Repositores','Llevan cajas del almacén',U.restockers);
     h+=row('🛒','Cajas abiertas','',U.counters);
-    h+=row('♻️','Limpiadores de reciclaje','Se activan con la Publicidad (2 y 4 mejoras)',RWORKERS.filter((w,i)=>workerOn(i)).length+' / '+RWORKERS.length);
+    h+=row('♻️','Limpiadores de reciclaje','Se activan con el Marketing (2 y 4 mejoras)',RWORKERS.filter((w,i)=>workerOn(i)).length+' / '+RWORKERS.length);
     h+=row('🧺','Capacidad de carga','Cajas que llevas a la vez',U.cap);
     h+=row('🗄️','Estantes','Departamentos: '+U.depts.filter(x=>x>0).length,shelves.length);
     h+='<div class="note">Más personal se desbloquea con las mejoras (pad verde).</div>';
@@ -3054,7 +3071,7 @@ function goalText(){
   if(inspT>0)return '🧹 Inspector: deja todo limpio ('+Math.ceil(inspT)+'s)';
   if(custs.some(c=>c.state==='gymWait'))return '🏋️ Atiende a los clientes en la recepción del gimnasio';
   if(U.gym&&GMACH.some((m,i)=>i<U.gymM&&m.user&&m.user.help===1))return '💪 Ayuda al cliente del gimnasio';
-  if(S.money>=cost&&(S.gems||0)>=gc)return '🟢 Compra en la plataforma verde: '+stepLabel(S.step);
+  if(S.money>=cost&&(S.gems||0)>=gc)return floorOf(PAD.y)!==floorOf(P.y)?'🟢 Ve a la Planta '+floorOf(PAD.y)+': compra '+stepLabel(S.step):'🟢 Compra en la plataforma verde: '+stepLabel(S.step);
   if(counters.some(c=>c.owned&&c.cash>=1)||RPILE.cash>=1||GPILE.cash>=1)return '💰 Recoge los billetes';
   if(shelves.some(s=>s.stock<=1))return P.carry>0?'📦 Deja las cajas en los estantes vacíos':'📦 Lleva cajas del almacén a los estantes';
   if(U.wc&&WCS.p.some(v=>v<.25))return '🧻 Falta papel en el baño';
