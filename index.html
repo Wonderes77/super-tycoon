@@ -3013,7 +3013,7 @@ function renderPanel(){
 let resetArm=false,deferredPrompt=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;panelHtml=''});
 addEventListener('appinstalled',()=>{deferredPrompt=null;panelHtml=''});
-try{if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+try{if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){const had=!!navigator.serviceWorker.controller;let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;save();location.reload()}});navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{})}}catch(e){}
 const TABS=a=>{const pr=(a==='staff'||a==='skills')?[['staff','PERSONAL'],['skills','HABILIDADES']]:[['mis','MISIONES'],['stat','LOGROS']];return '<div class="tabs">'+pr.map(p=>'<button class="tb'+(a===p[0]?' act':'')+'" data-act="tab:'+p[0]+'">'+p[1]+'</button>').join('')+'</div>'};
 $('panel').addEventListener('click',e=>{
   if(e.target.id==='panel'||e.target.id==='cx'){panelKind=null;resetArm=false;renderPanel();return}
