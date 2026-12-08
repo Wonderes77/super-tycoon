@@ -399,7 +399,7 @@ let shelves=[],counters=COUNTER_X.map(x=>({x,queue:[],timer:0,npc:false,cash:0})
 const camT={x:CORR_C,z:2530};
 const keys={};
 
-const BUILD='2026-12-06 g';
+const BUILD='2026-12-08 h';
 var gridReady=false,lastF2='';
 function solidSig(){return U.f2+'|'+U.f3+'|'+U.wc+'|'+U.gym+'|'+U.gymM+'|'+U.depts.join(',')+'|'+U.counters}
 function syncStructures(){
@@ -690,12 +690,22 @@ function pickShelf(c){
   c.state='toShelf';return true;
 }
 const cashierHere=cn=>cn.npc||Math.hypot(P.x-(cn.x+48),P.y-SPOT_Y)<32;
+// los que esperan (sin productos o con las cajas llenas) se reparten por el salón en vez de amontonarse en un punto
+function waitSpot(c){
+  const taken=custs.filter(o=>o!==c&&o.ws).map(o=>o.ws);
+  for(let k=0;k<24;k++){
+    const x=270+(k%8)*62+(Math.random()-.5)*14,y=2452+(((k/8)|0)%3)*34+(Math.random()-.5)*8;
+    if(!taken.some(t=>Math.hypot(t.x-x,t.y-y)<34))return{x,y};
+  }
+  return{x:300+Math.random()*420,y:2450+Math.random()*100};
+}
+function goWait(c,st){c.state=st;c.t=.5;c.pat=0;c.ws=waitSpot(c);route(c,c.ws.x,c.ws.y)}
 function goQueue(c){
-  if(!c.basket.length){c.state='waitstock';c.t=.5;return}
+  if(!c.basket.length){goWait(c,'waitstock');return}
   let best=null,bs=1e9;
   counters.forEach(cn=>{if(!cn.owned||cn.queue.length>=4)return;const sc=cn.queue.length+(cashierHere(cn)?0:1.5);if(sc<bs){bs=sc;best=cn}});
-  if(!best){c.state='waitq';c.t=.5;return}
-  const k=best.queue.length;best.queue.push(c);c.counter=best;
+  if(!best){goWait(c,'waitq');return}
+  c.ws=null;const k=best.queue.length;best.queue.push(c);c.counter=best;
   const q=qpos(best,k);route(c,q.x,q.y);c.state='queue';
 }
 // después de pagar, algunos van al baño; sin papel no pueden entrar (no se enojan, solo se van)
@@ -802,7 +812,7 @@ function updateGym(dt){
     }else m.cl=Math.max(0,m.cl-dt*2);
   });
 }
-function leave(c){c.state='leaving';c.mood=0;if(Math.random()<.06&&litter.length<Math.min(6,1+Math.floor(custs.length/3)))addLitter(c.x,c.y+4);route(c,DOOR.x,DOOR.y)}
+function leave(c){c.state='leaving';c.ws=null;c.mood=0;if(Math.random()<.06&&litter.length<Math.min(6,1+Math.floor(custs.length/3)))addLitter(c.x,c.y+4);route(c,DOOR.x,DOOR.y)}
 function reQueue(cn){cn.queue.forEach((c,k)=>{const q=qpos(cn,k);route(c,q.x,q.y)})}
 function updateCust(c,dt){
   c.moving=false;
@@ -821,8 +831,14 @@ function updateCust(c,dt){
       if(c.wants<=0||!pickShelf(c))goQueue(c);
     }
   }
-  else if(c.state==='waitq'){c.t-=dt;if(c.t<=0){goQueue(c);if(c.state==='waitq')c.t=.5}}
-  else if(c.state==='waitstock'){c.t-=dt;if(c.t<=0){c.t=.5;pickShelf(c)}}
+  else if(c.state==='waitq'){
+    follow(c,dt,c.speed*.7);c.pat+=dt;c.t-=dt;
+    if(c.t<=0){c.t=.5;goQueue(c);if(c.state==='waitq'&&c.pat>40){text(c.x,c.y,'Muy lleno…','#ffd27a',84);c.ws=null;leave(c)}}
+  }
+  else if(c.state==='waitstock'){
+    follow(c,dt,c.speed*.7);c.pat+=dt;c.t-=dt;
+    if(c.t<=0){c.t=.5;if(pickShelf(c))c.ws=null;else if(c.pat>16){text(c.x,c.y,'Sin productos','#ffd27a',84);c.ws=null;leave(c)}}
+  }
   else if(c.state==='queue'){follow(c,dt,c.speed)}
   else if(c.state==='inspGo'){if(follow(c,dt,c.speed))c.state='inspWait'}
   else if(c.state==='inspWait'){c.moving=false}
